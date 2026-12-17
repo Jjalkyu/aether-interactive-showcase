@@ -36,7 +36,7 @@
 }
 
 *,*::before,*::after{box-sizing:border-box}
-html{background:var(--bg);scroll-behavior:auto}
+html{background:var(--bg);scroll-behavior:auto;-webkit-tap-highlight-color:transparent}
 body{
   margin:0;background:var(--bg);color:var(--ink);
   font-family:var(--sans);font-size:16px;line-height:1.5;
@@ -68,14 +68,19 @@ ol,ul{list-style:none}
 
 /* ---------------- cursor ---------------- */
 .cursor-ring{
+  --cx:-100px; --cy:-100px;
   position:fixed;left:0;top:0;width:26px;height:26px;border:1px solid rgba(246,243,236,.55);
-  border-radius:50%;pointer-events:none;z-index:150;transform:translate3d(-100px,-100px,0);
-  mix-blend-mode:difference;transition:width .25s var(--ease),height .25s var(--ease),opacity .3s;
-  will-change:transform;opacity:0;
+  border-radius:50%;pointer-events:none;z-index:150;
+  transform:translate3d(var(--cx),var(--cy),0) translate(-50%,-50%);
+  mix-blend-mode:difference;transition:width .22s var(--ease),height .22s var(--ease),opacity .25s,border-color .2s;
+  will-change:transform;opacity:0;display:none;
 }
+/* the ring is a mouse instrument: no finger ever gets one */
+@media (hover:hover) and (pointer:fine){ .cursor-ring{display:block} }
 .cursor-ring.is-on{opacity:1}
-.cursor-ring.is-big{width:64px;height:64px;border-color:var(--acid)}
-@media (pointer:coarse){.cursor-ring{display:none}}
+.cursor-ring.is-hover{width:44px;height:44px;border-color:rgba(246,243,236,.7)}
+.cursor-ring.is-dragzone{width:38px;height:38px;border-color:rgba(205,255,63,.85)}
+.cursor-ring.is-down{width:16px;height:16px;border-color:var(--acid)}
 
 /* ---------------- progress ---------------- */
 .progress{position:fixed;left:0;top:0;right:0;height:2px;z-index:120;background:transparent}
@@ -149,7 +154,12 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   background:var(--bg);
 }
 .pin--paper{background:var(--paper);color:var(--ink-dark)}
-.fx{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.fx{position:absolute;inset:0;width:100%;height:100%;z-index:0;-webkit-tap-highlight-color:transparent}
+/* draggable canvases: a grabbing hand is the whole affordance on a desktop */
+.fx[data-canvas="orb"],.fx[data-canvas="product"]{
+  cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.fx[data-canvas="orb"].is-dragging,.fx[data-canvas="product"].is-dragging{cursor:grabbing}
 
 .pin__copy{position:absolute;z-index:3;max-width:min(560px,44vw);pointer-events:none}
 .pin__copy--tl{left:var(--pad);top:50%;transform:translateY(-50%)}
@@ -311,6 +321,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
 .carousel3d{
   position:absolute;inset:0;z-index:2;display:grid;place-items:center;
   perspective:1400px;perspective-origin:50% 45%;touch-action:pan-y;cursor:grab;outline:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
 .carousel3d.is-drag{cursor:grabbing}
 .carousel3d__stage{
@@ -476,6 +487,41 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
 .index__foot{margin-top:20px;color:rgba(246,243,236,.3)}
 
 /* =========================================================
+   TOUCH ZONES (finger only)
+   A finger is coarse and every drag it makes may really be the page scroll,
+   so each touch-driven effect gets an explicit pad. Inside the pad the page is
+   frozen (touch-action:none) and only the element moves; everywhere else —
+   header, copy, margins, the space between pads — the page scrolls normally.
+   ========================================================= */
+.tzone{display:none}
+@media (hover:none) and (pointer:coarse){
+  .tzone{
+    display:block;position:absolute;z-index:2;left:50%;transform:translateX(-50%);
+    top:14vh;width:min(88vw,440px);height:40vh;border-radius:24px;
+    border:1px dashed rgba(205,255,63,.28);
+    background:radial-gradient(120% 90% at 50% 45%,rgba(205,255,63,.055),rgba(205,255,63,0) 70%);
+    touch-action:none;-webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    transition:border-color .3s,background .3s;
+  }
+  .tzone::before,.tzone::after{content:"";position:absolute;width:14px;height:14px;border:1px solid rgba(205,255,63,.55)}
+  .tzone::before{left:-1px;top:-1px;border-right:0;border-bottom:0;border-radius:7px 0 0 0}
+  .tzone::after{right:-1px;bottom:-1px;border-left:0;border-top:0;border-radius:0 0 7px 0}
+  .tzone__t{
+    position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
+    font-family:var(--mono);font-size:8px;letter-spacing:.2em;color:rgba(205,255,63,.62);white-space:nowrap;
+  }
+  .tzone.is-active{border-color:rgba(205,255,63,.7);background:radial-gradient(120% 90% at 50% 45%,rgba(205,255,63,.1),rgba(205,255,63,0) 72%)}
+  [data-tzone="product"]{height:36vh}
+  [data-tzone="warp"]{top:auto;bottom:10vh;height:22vh}
+  [data-tzone="carousel"]{top:26vh;height:46vh}
+  /* the pad is the only handle: the canvases themselves stop taking touches,
+     so a swipe anywhere else is a page scroll by definition */
+  .fx[data-canvas="orb"],.fx[data-canvas="particles"],.fx[data-canvas="product"],
+  .fx[data-canvas="warp"],.fx[data-canvas="swarm"],.carousel3d{pointer-events:none}
+}
+
+/* =========================================================
    MOBILE
    ========================================================= */
 @media (max-width:900px){
@@ -546,7 +592,6 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   .ring,.brand__mark,.ticker__row,.pulse,.loader__bar i{animation:none}
   *{scroll-behavior:auto}
 }
-
 </style>
 </head>
 <body>
@@ -659,6 +704,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   <section class="panel panel--med" id="e03" data-effect="orb" data-n="03" data-ko="인터랙티브 3D" data-en="INTERACTIVE 3D / WEBGL-FREE" style="--h:1.55">
     <div class="pin">
       <canvas class="fx" data-canvas="orb"></canvas>
+      <div class="tzone" data-tzone="orb" aria-hidden="true"><span class="tzone__t">드래그해서 회전</span></div>
       <div class="pin__copy pin__copy--tl">
         <span class="tag">03 / INTERACTIVE 3D</span>
         <h2 class="h2">소리의 형태를<br>손으로 만지다</h2>
@@ -677,6 +723,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   <section class="panel panel--med" id="e04" data-effect="particles" data-n="04" data-ko="파티클 오브젝트" data-en="PARTICLE OBJECT MORPH" style="--h:1.35">
     <div class="pin">
       <canvas class="fx" data-canvas="particles"></canvas>
+      <div class="tzone" data-tzone="particles" aria-hidden="true"><span class="tzone__t">탭해서 형태 변경</span></div>
       <div class="pin__copy pin__copy--tr pin__copy--right">
         <span class="tag">04 / PARTICLE MORPH</span>
         <h2 class="h2">2,400개의 점이<br>모양을 바꾼다</h2>
@@ -707,6 +754,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   <section class="panel panel--tall" id="e06" data-effect="product" data-n="06" data-ko="3D 제품 회전" data-en="3D PRODUCT SPIN" style="--h:2.6">
     <div class="pin">
       <canvas class="fx" data-canvas="product"></canvas>
+      <div class="tzone" data-tzone="product" aria-hidden="true"><span class="tzone__t">드래그해서 회전</span></div>
       <div class="pin__copy pin__copy--tl">
         <span class="tag">06 / 3D PRODUCT SPIN</span>
         <h2 class="h2">AETHER ONE</h2>
@@ -728,6 +776,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   <section class="panel panel--med" id="e07" data-effect="warp" data-n="07" data-ko="하이퍼스페이스" data-en="HYPERSPACE / WARP" style="--h:1.9">
     <div class="pin">
       <canvas class="fx" data-canvas="warp"></canvas>
+      <div class="tzone" data-tzone="warp" aria-hidden="true"><span class="tzone__t">꾹 눌러 워프</span></div>
       <div class="warp__copy">
         <span class="tag">07 / HYPERSPACE</span>
         <h2 class="h2 warp__title">빛보다 빠르게<br>공간을 건너는</h2>
@@ -779,6 +828,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
       <div class="carousel3d" id="carousel3d" tabindex="0" aria-label="세션 컬렉션 캐러셀">
         <div class="carousel3d__stage" id="cStage"></div>
       </div>
+      <div class="tzone tzone--carousel" data-tzone="carousel" aria-hidden="true"><span class="tzone__t">드래그해서 넘기기</span></div>
       <div class="carousel__foot">
         <button class="cbtn" data-cprev aria-label="이전">
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
@@ -799,6 +849,7 @@ body.on-paper .cursor-ring{mix-blend-mode:normal;border-color:rgba(17,18,20,.6)}
   <section class="panel panel--med" id="e10" data-effect="swarm" data-n="10" data-ko="에이전트 스웜" data-en="AGENT SWARM / FLOCKING" style="--h:1.4">
     <div class="pin">
       <canvas class="fx" data-canvas="swarm"></canvas>
+      <div class="tzone" data-tzone="swarm" aria-hidden="true"><span class="tzone__t">탭해서 흩뿌리기</span></div>
       <div class="pin__copy pin__copy--tl">
         <span class="tag">10 / AGENT SWARM</span>
         <h2 class="h2">움직임을 따라오는<br>320개의 에이전트</h2>
@@ -866,15 +917,36 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const QS = new URLSearchParams(location.search);
 const STILL = QS.get('still') === '1';
 
+/* ---------------- input capability ----------------
+   A mouse and a finger are not the same instrument. The mouse hovers, is
+   pixel precise and can be followed every frame; a finger cannot hover, is
+   coarse, and every drag it makes may really be the page scroll. Every
+   branch below reads from here instead of guessing from viewport width. */
+const MQ_FINE   = matchMedia('(hover: hover) and (pointer: fine)');
+const MQ_COARSE = matchMedia('(pointer: coarse)');
+const MQ_HOVER  = matchMedia('(hover: hover)');
+const pointerIsFine = () => MQ_FINE.matches && !MQ_COARSE.matches;
+
 /* ---------------- global state ---------------- */
 const S = {
   t: 0, dt: 0, raf: 0,
   vw: innerWidth, vh: innerHeight,
   scrollY: 0, scrollV: 0, lastScrollY: 0,
+  input: { fine: pointerIsFine(), hover: MQ_HOVER.matches, type: 'mouse', touch: false },
+  look: { x: 0, y: 0 },
   pointer: { x: innerWidth*.5, y: innerHeight*.45, px: innerWidth*.5, py: innerHeight*.45,
-             nx: 0, ny: 0, down: false, inside: false, moved: false, movedAt: -9 },
+             nx: 0, ny: 0, vx: 0, vy: 0, speed: 0,
+             down: false, inside: false, moved: false, movedAt: -9, downAt: -9, upAt: -99,
+             dragDist: 0, type: 'mouse', touch: false, zone: null },
   ready: false
 };
+const isFine  = () => S.input.fine;
+const isTouch = () => S.pointer.touch;
+// movement below this stays a click/tap; above it the gesture becomes a drag
+const tapSlop = () => S.input.fine ? 5 : 11;
+const wasTap  = () => S.pointer.dragDist <= tapSlop();
+// a finger only "hovers" while it is on the glass
+const engaged = () => isFine() ? S.pointer.inside : S.pointer.down;
 
 /* ---------------- canvas helper ---------------- */
 function makeCanvas(name){
@@ -965,17 +1037,143 @@ addEventListener('keydown', e => {
   if((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey) indexEl.classList.contains('is-open') ? closeIndex() : openIndex();
 });
 
-/* ---------------- pointer ---------------- */
+/* ---------------- pointer / input device ---------------- */
+const ringEl = $('#cursorRing');
+function syncInputClass(){
+  S.input.fine = pointerIsFine();
+  S.input.hover = MQ_HOVER.matches;
+  document.documentElement.classList.toggle('is-fine', S.input.fine);
+  document.documentElement.classList.toggle('is-coarse', !S.input.fine);
+}
+syncInputClass();
+for(const mq of [MQ_FINE, MQ_COARSE, MQ_HOVER]){
+  if(mq.addEventListener) mq.addEventListener('change', syncInputClass);
+  else if(mq.addListener) mq.addListener(syncInputClass);
+}
+
+const HOVER_SEL = 'a,button,[data-jump],[data-magnetic],canvas,.cbtn,.idxrow,.rail__item';
+let hoverTarget = null, lastEvtAt = performance.now();
+
 addEventListener('pointermove', e => {
-  S.pointer.x = e.clientX; S.pointer.y = e.clientY;
-  S.pointer.inside = true; S.pointer.moved = true; S.pointer.movedAt = S.t;
+  const p = S.pointer;
+  const now = performance.now();
+  const edt = Math.max(4, now - lastEvtAt) / 1000; lastEvtAt = now;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  const dist = Math.hypot(dx, dy);
+  p.x = e.clientX; p.y = e.clientY;
+  p.type = e.pointerType || p.type;
+  p.touch = p.type === 'touch';
+  S.input.type = p.type; S.input.touch = p.touch;
+  if(p.down) p.dragDist += dist;
+  p.moved = true; p.movedAt = S.t; p.inside = true;
+  // instantaneous velocity, softened so one jittery frame cannot spike it
+  const rvx = clamp(dx / edt, -4200, 4200), rvy = clamp(dy / edt, -4200, 4200);
+  p.vx = lerp(p.vx, rvx, .45); p.vy = lerp(p.vy, rvy, .45);
+  p.speed = Math.hypot(p.vx, p.vy);
+  // the ring may only describe what a hovering pointer is over
+  if(ringEl && S.input.fine && !p.touch){
+    const t = e.target;
+    const hit = (t && t.closest) ? t.closest(HOVER_SEL) : null;
+    if(hit !== hoverTarget){
+      hoverTarget = hit;
+      ringEl.classList.toggle('is-hover', !!hit);
+      ringEl.classList.toggle('is-dragzone', !!hit && hit.tagName === 'CANVAS');
+    }
+  }
 }, { passive: true });
+
 addEventListener('pointerdown', e => {
-  S.pointer.down = true; S.pointer.x = e.clientX; S.pointer.y = e.clientY;
-  const ring = $('#cursorRing'); if(ring) ring.classList.add('is-big');
+  const p = S.pointer;
+  p.down = true; p.downAt = S.t;
+  p.x = e.clientX; p.y = e.clientY;
+  p.dragDist = 0; p.movedAt = S.t; p.inside = true;
+  p.type = e.pointerType || p.type; p.touch = p.type === 'touch';
+  S.input.type = p.type; S.input.touch = p.touch;
+  p.vx = 0; p.vy = 0; p.speed = 0;
+  p.zone = (e.target && e.target.closest) ? e.target.closest('.tzone') : null;
+  if(ringEl) ringEl.classList.add('is-down');
 }, { passive: true });
-addEventListener('pointerup', () => { S.pointer.down = false; const r=$('#cursorRing'); if(r) r.classList.remove('is-big'); }, { passive: true });
-addEventListener('pointerleave', () => { S.pointer.inside = false; });
+
+const releasePointer = () => {
+  const p = S.pointer;
+  if(p.down) p.upAt = S.t;
+  p.down = false;
+  p.zone = null;
+  if(ringEl) ringEl.classList.remove('is-down');
+};
+addEventListener('pointerup', releasePointer, { passive: true });
+addEventListener('pointercancel', releasePointer, { passive: true });
+addEventListener('blur', () => {
+  S.pointer.inside = false; S.pointer.down = false;
+  if(ringEl) ringEl.classList.remove('is-on', 'is-down');
+});
+document.addEventListener('pointerleave', () => {
+  S.pointer.inside = false; S.pointer.down = false;
+  if(ringEl) ringEl.classList.remove('is-on', 'is-down');
+});
+// long-press must not raise a text-selection / context menu on the canvases
+$$('.fx, .carousel3d').forEach(el => {
+  el.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+/* ---------------- drag intent ----------------
+   One binder for the three draggable effects. A hovering mouse engages at once
+   (it can only be dragging on purpose, and 3px of travel separates it from a
+   click). A finger stays unclaimed until the gesture is clearly horizontal, so
+   a vertical swipe keeps scrolling the page instead of rotating anything. */
+function bindDrag(el, cfg){
+  const st = { id: null, active: false, locked: false, x: 0, y: 0, sx: 0, sy: 0,
+               moved: 0, vx: 0, vy: 0, type: 'mouse', lastT: 0 };
+  const start = e => {
+    if(st.id !== null) return;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    st.id = e.pointerId; st.type = e.pointerType || 'mouse';
+    st.active = false; st.locked = false;
+    st.x = st.sx = e.clientX; st.y = st.sy = e.clientY;
+    st.moved = 0; st.vx = 0; st.vy = 0;
+    st.lastT = performance.now();
+    if(cfg.onStart) cfg.onStart(e, st);
+  };
+  const move = e => {
+    if(st.id !== e.pointerId) return;
+    const now = performance.now();
+    const dt = Math.max(4, now - st.lastT) / 1000; st.lastT = now;
+    const dx = e.clientX - st.x, dy = e.clientY - st.y;
+    st.x = e.clientX; st.y = e.clientY;
+    st.moved += Math.hypot(dx, dy);
+    st.vx = dx / dt; st.vy = dy / dt;
+    if(!st.active){
+      if(st.locked) return;
+      const ax = Math.abs(st.x - st.sx), ay = Math.abs(st.y - st.sy);
+      const gate = Math.max(cfg.slop || 0, st.type === 'touch' ? 8 : 3);
+      if(st.type === 'touch'){
+        if(cfg.freeAxis) { /* pad is touch-action:none — any drag belongs to us */ }
+        else if(ay > gate && ay > ax * 1.15){ st.locked = true; return; }  // page scroll wins
+        else if(!(ax > gate && ax > ay * 1.05)) return;
+      } else if(ax + ay < gate) return;
+      st.active = true;
+      try{ el.setPointerCapture(e.pointerId); }catch(_){}
+      el.classList.add('is-dragging');
+    }
+    if(cfg.onDrag) cfg.onDrag(dx, dy, dt, st);
+  };
+  const end = e => {
+    if(st.id === null) return;
+    if(e.type !== 'pointercancel' && st.id !== e.pointerId) return;
+    const r = { active: st.active, locked: st.locked, moved: st.moved,
+                vx: st.vx, vy: st.vy, type: st.type,
+                tap: st.moved <= (st.type === 'touch' ? 11 : 5) };
+    st.id = null; st.active = false;
+    el.classList.remove('is-dragging');
+    try{ el.releasePointerCapture(e.pointerId); }catch(_){}
+    if(cfg.onEnd) cfg.onEnd(r);
+  };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  return st;
+}
 
 /* ---------------- loop ---------------- */
 const cursorRing = $('#cursorRing');
@@ -987,27 +1185,64 @@ function frame(now){
   S.t += dt; S.dt = dt;
 
   const p = S.pointer;
-  p.px = lerp(p.px, p.x, 1 - Math.pow(0.001, dt));
-  p.py = lerp(p.py, p.y, 1 - Math.pow(0.001, dt));
-  p.nx = (p.px / S.vw - .5) * 2;
-  p.ny = (p.py / S.vh - .5) * 2;
+  const fine = S.input.fine;
+  // mouse: tight follow, no perceptible lag · finger: soft follow, no jitter
+  p.px = lerp(p.px, p.x, 1 - Math.pow(fine ? 0.0000004 : 0.02, dt));
+  p.py = lerp(p.py, p.y, 1 - Math.pow(fine ? 0.0000004 : 0.02, dt));
 
-  ringX = lerp(ringX, p.x, 1 - Math.pow(0.0001, dt));
-  ringY = lerp(ringY, p.y, 1 - Math.pow(0.0001, dt));
-  if(cursorRing && p.inside && matchMedia('(pointer:fine)').matches){
-    cursorRing.classList.add('is-on');
-    cursorRing.style.transform = `translate3d(${ringX - 13}px,${ringY - 13}px,0)`;
+  // S.look: the shared "where is attention" vector in -1..1.
+  // A mouse steers it by hovering; a finger only while it touches the glass,
+  // otherwise it drifts on its own so nothing sits frozen after a tap.
+  let lx, ly;
+  if(fine){
+    if(p.inside){ lx = (p.px / S.vw - .5) * 2; ly = (p.py / S.vh - .5) * 2; }
+    else { lx = Math.sin(S.t * .32) * .22; ly = Math.cos(S.t * .26) * .16; }
+  } else if(p.down){
+    lx = (p.px / S.vw - .5) * 1.15; ly = (p.py / S.vh - .5) * 1.15;
+  } else {
+    lx = Math.sin(S.t * .26) * .30; ly = Math.cos(S.t * .21) * .22;
+  }
+  const lookK = fine ? 0.0000002 : 0.02;
+  S.look.x = lerp(S.look.x, lx, 1 - Math.pow(lookK, dt));
+  S.look.y = lerp(S.look.y, ly, 1 - Math.pow(lookK, dt));
+  p.nx = S.look.x; p.ny = S.look.y;
+
+  // a pointer that stopped moving has no speed left to report
+  if(S.t - p.movedAt > .08){
+    const vk = Math.pow(.05, dt);
+    p.vx *= vk; p.vy *= vk; p.speed = Math.hypot(p.vx, p.vy);
   }
 
-  // scroll progress bar
+  // cursor ring — only ever on a hovering fine pointer, and it must not trail
+  if(cursorRing){
+    const gap = Math.hypot(p.x - ringX, p.y - ringY);
+    if(gap < .35){ ringX = p.x; ringY = p.y; }
+    else {
+      ringX = lerp(ringX, p.x, 1 - Math.pow(0.00000002, dt));
+      ringY = lerp(ringY, p.y, 1 - Math.pow(0.00000002, dt));
+    }
+    cursorRing.classList.toggle('is-on', fine && p.inside && !p.touch);
+    cursorRing.style.setProperty('--cx', ringX.toFixed(2) + 'px');
+    cursorRing.style.setProperty('--cy', ringY.toFixed(2) + 'px');
+  }
+
+  // scroll progress bar + a damped scroll velocity the effects can read
+  const sy = window.scrollY;
+  const rawV = (sy - S.lastScrollY) / Math.max(dt, 1e-3);
+  S.lastScrollY = sy; S.scrollY = sy;
+  S.scrollV = lerp(S.scrollV, rawV, 1 - Math.pow(0.004, dt));
   const max = document.documentElement.scrollHeight - innerHeight;
   const sc = clamp(window.scrollY / (max || 1), 0, 1);
   $('#progress').firstElementChild.style.width = (sc*100).toFixed(2) + '%';
 
-  // measure rects in one pass
+  // measure rects in one pass; smooth the scroll progress so a notched wheel
+  // (100px per tick) reads as one continuous motion instead of steps
   for(const c of chapters){
     const r = c.el.getBoundingClientRect();
     c.progress = progressOfCached(c.el, r);
+    if(c.smooth === undefined) c.smooth = c.progress;
+    else if(Math.abs(c.smooth - c.progress) < .0004) c.smooth = c.progress;
+    else c.smooth = lerp(c.smooth, c.progress, 1 - Math.pow(0.00002, dt));
     const wasActive = c.active;
     c.active = r.top < innerHeight * 1.02 && r.bottom > -innerHeight * 0.02;
     if(c.active && !wasActive && c.enter) c.enter();
@@ -1021,8 +1256,8 @@ function frame(now){
   setCurrent(current);
 
   for(const c of chapters){
-    if(c.active && c.update && !reduced) c.update(S.dt, c.progress);
-    else if(c.active && c.update && reduced && !c.staticDrawn){ c.update(0, c.progress); c.staticDrawn = true; }
+    if(c.active && c.update && !reduced) c.update(S.dt, c.smooth);
+    else if(c.active && c.update && reduced && !c.staticDrawn){ c.update(0, c.smooth); c.staticDrawn = true; }
   }
 
   S.raf = requestAnimationFrame(frame);
@@ -1091,13 +1326,16 @@ register('hero', (() => {
 
   const update = (dt, progress) => {
     const p = S.pointer;
-    const bx = p.x / S.vw, by = p.y / S.vh;
-    // if pointer never moved (touch), drift slowly
-    const idle = S.t - p.movedAt > 3 || !p.moved;
-    const tx = idle ? .5 + Math.sin(S.t * .35) * .09 : bx;
-    const ty = idle ? .42 + Math.cos(S.t * .28) * .07 : by;
-    mx = lerp(mx, tx, 1 - Math.pow(0.002, dt));
-    my = lerp(my, ty, 1 - Math.pow(0.002, dt));
+    const fine = S.input.fine;
+    // the mouse is followed tight; a finger is followed softly and only
+    // while it is down, so the hero never freezes around the last tap
+    const engagedHere = fine ? p.inside : p.down;
+    const idle = !engagedHere || (!fine && S.t - p.upAt > 1.2) || (fine && S.t - p.movedAt > 6);
+    const tx = idle ? .5 + Math.sin(S.t * .35) * .09 : p.px / S.vw;
+    const ty = idle ? .42 + Math.cos(S.t * .28) * .07 : p.py / S.vh;
+    const k = fine ? 0.0000003 : 0.02;
+    mx = lerp(mx, tx, 1 - Math.pow(k, dt));
+    my = lerp(my, ty, 1 - Math.pow(k, dt));
     setVar(spot, 'transform', `translate3d(${(mx*S.vw).toFixed(1)}px,${(my*S.vh).toFixed(1)}px,0)`, 0);
     setVar(hero, '--mx2', ((mx - .5) * 60).toFixed(2) + 'px', .3);
     setVar(hero, '--my2', ((my - .5) * 60).toFixed(2) + 'px', .3);
@@ -1110,14 +1348,14 @@ register('hero', (() => {
       setVar(inner, 'opacity', String(clamp(1 - progress*1.4, 0, 1)), 0);
     }
 
-    // magnetic buttons
+    // magnetic buttons — a hover-only affordance, so mouse (fine) only
     for(const m of magnets){
       const r = m.getBoundingClientRect();
       const cx = r.left + r.width/2, cy = r.top + r.height/2;
       const dx = p.x - cx, dy = p.y - cy;
       const d = Math.hypot(dx, dy);
-      const rad = 130;
-      if(d < rad && p.inside){
+      const rad = fine ? 130 : 0;
+      if(d < rad && p.inside && !p.down){
         const f = (1 - d/rad) * .38;
         m.style.transform = `translate(${(dx*f).toFixed(1)}px, ${(dy*f).toFixed(1)}px)`;
       } else {
@@ -1136,7 +1374,7 @@ register('road', (() => {
   if(!cv) return {};
   const ctx = cv.ctx;
   const speedEl = $('#roadSpeed'), distEl = $('#roadDist');
-  let dist = 0, speed = 60, prevProg = 0, kick = 0;
+  let dist = 0, speed = 60, kick = 0, laneX = 0;
   let bg = null, ov = null, bgW = 0, bgH = 0;
   const stars = Array.from({length: 110}, () => ({ x: Math.random(), y: Math.random()*.5, r: Math.random()*1.4 + .3, a: Math.random() }));
 
@@ -1199,13 +1437,14 @@ register('road', (() => {
     dt = Math.min(dt, .05) || .016;
     if(bgW !== w || bgH !== h) buildBG(w, h);
 
-    const dp = (prog - prevProg) / dt;
-    prevProg = prog;
-    kick = lerp(kick, clamp(Math.abs(dp) * 900, 0, 320), 1 - Math.pow(.02, dt));
-    speed = lerp(speed, 52 + kick + Math.abs(Math.sin(S.t*.7))*8, 1 - Math.pow(.05, dt));
+    // drive the HUD off real scroll velocity: one wheel notch accelerates a
+    // little, a fling accelerates a lot, and it settles back instead of lurching
+    kick = lerp(kick, clamp(Math.abs(S.scrollV) * .07, 0, 260), 1 - Math.pow(.07, dt));
+    speed = lerp(speed, 52 + kick + Math.abs(Math.sin(S.t*.7))*8, 1 - Math.pow(.12, dt));
     dist += speed * dt * 0.06;
 
-    const cx = w * .5 + S.pointer.nx * w * .05 + Math.sin(S.t * .6) * w * .008;
+    laneX = lerp(laneX, S.look.x, 1 - Math.pow(isFine() ? 0.0000006 : 0.05, dt));
+    const cx = w * .5 + laneX * w * .05 + Math.sin(S.t * .6) * w * .008;
     const HOR = h * .44, F = h * 1.2, CAM = 1.55;
     const P = (X,Y,Z) => [cx + X * F / Z, HOR - (Y - CAM) * F / Z];
 
@@ -1354,22 +1593,23 @@ register('orb', (() => {
     return [Math.sin(th)*Math.cos(ph), Math.cos(th), Math.sin(th)*Math.sin(ph)];
   });
 
-  let yaw = .6, pitch = -.22, vyaw = 0, vpitch = 0, dragging = false, lx = 0, ly = 0, spin = 0;
+  let yaw = .6, pitch = -.22, vyaw = 0, vpitch = 0, dragging = false, spin = 0;
   const L = (() => { const v=[-.45,.72,.55]; const l=Math.hypot(...v); return v.map(c=>c/l); })();
 
-  cv.cv.addEventListener('pointerdown', e => {
-    dragging = true; lx = e.clientX; ly = e.clientY;
-    cv.cv.setPointerCapture(e.pointerId);
-  });
-  cv.cv.addEventListener('pointermove', e => {
-    if(!dragging) return;
-    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
-    vyaw = dx * .006; vpitch = dy * .004;
-    yaw += vyaw; pitch = clamp(pitch + vpitch, -1.1, 1.1);
-  });
-  const up = () => { dragging = false; };
-  cv.cv.addEventListener('pointerup', up);
-  cv.cv.addEventListener('pointercancel', up);
+  // mouse: 1px of travel = 0.006 rad. finger: the pad is smaller on screen, so
+  // it gets a little more gain and no vertical scroll to fight.
+  const dragBy = (dx, dy, st) => {
+    const touch = st.type === 'touch';
+    dragging = true;
+    vyaw = clamp(dx * (touch ? .0085 : .006), -.3, .3);
+    vpitch = clamp(dy * (touch ? .0032 : .004), -.16, .16);
+    yaw += vyaw;
+    pitch = clamp(pitch + vpitch, -1.1, 1.1);
+  };
+  const dragEnd = () => { dragging = false; };
+  bindDrag(cv.cv, { slop: 4, onDrag: dragBy, onEnd: dragEnd });
+  const zone = $('[data-tzone="orb"]');
+  if(zone) bindDrag(zone, { slop: 3, freeAxis: true, onDrag: dragBy, onEnd(r){ dragEnd(); zone.classList.toggle('is-active', r.active); } });
 
   const update = (dt, prog) => {
     const w = cv.w, h = cv.h;
@@ -1377,7 +1617,8 @@ register('orb', (() => {
     dt = Math.min(dt, .05) || .016;
     if(!dragging){
       yaw += vyaw; pitch = clamp(pitch + vpitch, -1.1, 1.1);
-      vyaw *= Math.pow(.02, dt); vpitch *= Math.pow(.02, dt);
+      const decay = Math.pow(isFine() ? .12 : .03, dt); // mouse flick keeps gliding
+      vyaw *= decay; vpitch *= decay;
       yaw += dt * .22;
       pitch += (Math.sin(S.t*.5) * .06 - pitch) * dt * .6;
     }
@@ -1386,8 +1627,8 @@ register('orb', (() => {
     const R = Math.min(w, h) * (w < 760 ? .30 : .215);
     const scale = R;
     const FOV = 3.4;
-    const cx = cv.cx + (w < 760 ? 0 : w * .14) + S.pointer.nx * 16;
-    const cy = cv.cy + S.pointer.ny * 12;
+    const cx = cv.cx + (w < 760 ? 0 : w * .14) + S.look.x * 16;
+    const cy = cv.cy - (S.input.fine ? 0 : h * .15) + S.look.y * 12;
 
     ctx.clearRect(0,0,w,h);
 
@@ -1620,7 +1861,11 @@ register('particles', (() => {
   const SP_WARM = sprite('rgba(255,170,110,.8)');
   const SP_COOL = sprite('rgba(139,170,255,.85)');
 
-  cv.cv.addEventListener('pointerdown', () => morph());
+  // a click or a tap morphs — but only when the gesture did not travel,
+  // so a scroll that happens to start on the canvas never reshapes anything
+  cv.cv.addEventListener('pointerup', () => { if(wasTap()) morph(); });
+  { const z = $('[data-tzone="particles"]');
+    if(z) z.addEventListener('pointerup', () => { if(wasTap()) morph(); }); }
   function morph(){
     form = (form + 1) % FORMS.length;
     build(form);
@@ -1635,9 +1880,9 @@ register('particles', (() => {
     if(!STILL && S.t - morphAt > 9){ morphAt = S.t; morph(); }
     yaw += dt * .18;
 
-    const scale = Math.min(w, h) * (isMobile ? .30 : .30);
-    const cx = cv.cx + (isMobile ? 0 : -w * .17 + S.pointer.nx * 18);
-    const cy = cv.cy + (isMobile ? 0 : S.pointer.ny * 14);
+    const scale = Math.min(w, h) * (S.input.fine ? .30 : .26);
+    const cx = cv.cx + (isMobile ? 0 : -w * .17 + S.look.x * 18);
+    const cy = cv.cy - (isMobile && !S.input.fine ? h * .15 : 0) + (isMobile ? 0 : S.look.y * 14);
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
     const cp = Math.cos(.52), sp = Math.sin(.52);
 
@@ -1945,22 +2190,19 @@ register('product', (() => {
   const degEl = $('#prodDeg');
 
   const R = 1, H = 1.32, SEG = 96;
-  let yaw = -0.6, vel = 0, dragging = false, lastX = 0, lastY = 0, pitch = -.17;
+  let yaw = -0.6, vel = 0, dragging = false, pitch = -.17;
 
-  cv.cv.addEventListener('pointerdown', e => {
-    dragging = true; lastX = e.clientX; lastY = e.clientY;
-    cv.cv.setPointerCapture(e.pointerId);
-  });
-  cv.cv.addEventListener('pointermove', e => {
-    if(!dragging) return;
-    const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    lastX = e.clientX; lastY = e.clientY;
-    vel = dx * .007; yaw += vel;
-    pitch = clamp(pitch + dy * .002, -.5, .22);
-  });
+  const dragBy = (dx, dy, st) => {
+    const touch = st.type === 'touch';
+    dragging = true;
+    vel = clamp(dx * (touch ? .0095 : .007), -.45, .45);
+    yaw += vel;
+    pitch = clamp(pitch + dy * (touch ? .0018 : .002), -.5, .22);
+  };
   const endDrag = () => { dragging = false; };
-  cv.cv.addEventListener('pointerup', endDrag);
-  cv.cv.addEventListener('pointercancel', endDrag);
+  bindDrag(cv.cv, { slop: 4, onDrag: dragBy, onEnd: endDrag });
+  const zone = $('[data-tzone="product"]');
+  if(zone) bindDrag(zone, { slop: 3, freeAxis: true, onDrag: dragBy, onEnd(r){ endDrag(); zone.classList.toggle('is-active', r.active); } });
 
   const L = (() => { const v = [-.55, .40, .72]; const l = Math.hypot(...v); return v.map(c => c/l); })();
 
@@ -1970,14 +2212,14 @@ register('product', (() => {
     dt = Math.min(dt, .05) || .016;
 
     if(!dragging){
-      yaw += vel; vel *= Math.pow(.03, dt);
+      yaw += vel; vel *= Math.pow(isFine() ? .09 : .035, dt);
       yaw += dt * .16 + dt * prog * 1.6;
     }
 
     const scale = Math.min(w, h) * (w < 760 ? .21 : .20);
     const FOV = 11;
-    const cx = cv.cx + (w < 760 ? 0 : w * .085) + S.pointer.nx * 14;
-    const cy = cv.cy + S.pointer.ny * 8;
+    const cx = cv.cx + (w < 760 ? 0 : w * .085) + S.look.x * 14;
+    const cy = cv.cy - (S.input.fine ? 0 : h * .13) + S.look.y * 8;
 
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
@@ -2154,7 +2396,8 @@ register('warp', (() => {
   const stars = Array.from({length:N}, () => ({
     x: rand(-1,1), y: rand(-1,1), z: rand(.02,1), pz: 0
   }));
-  let speed = .35, hold = 0, boost = 0, prevProg = 0;
+  let speed = .35, hold = 0, boost = 0, hover = 0, prevProg = 0;
+  const zone = $('[data-tzone="warp"]');
   let bg = null, fg = null, bgW = 0, bgH = 0;
   const coreSprite = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -2197,15 +2440,20 @@ register('warp', (() => {
     dt = Math.min(dt, .05) || .016;
 
     const dp = Math.abs(prog - prevProg) / dt; prevProg = prog;
-    boost = lerp(boost, clamp(dp * 1.6, 0, 1.6), 1 - Math.pow(.05, dt));
-    hold = lerp(hold, S.pointer.down ? 1 : 0, 1 - Math.pow(.001, dt));
-    const target = .55 + boost * 1.15 + hold * 1.7 + prog * .30;
-    speed = lerp(speed, target, 1 - Math.pow(.2, dt));
+    boost = lerp(boost, clamp(dp * 1.35, 0, 1.5), 1 - Math.pow(.08, dt));
+    // mouse: sweeping the pointer faster streams the stars faster (hover);
+    // finger: only a held press counts, since a finger cannot hover
+    hover = lerp(hover, isFine() ? clamp(S.pointer.speed / 2200, 0, .85) : 0, 1 - Math.pow(.02, dt));
+    const holding = S.pointer.down && (isFine() || (zone && S.pointer.zone === zone));
+    hold = lerp(hold, holding ? 1 : 0, 1 - Math.pow(.002, dt));
+    const center = clamp(1 - Math.abs(prog - .5) * 2, 0, 1);
+    const target = .5 + boost * 1.05 + hold * 1.7 + hover * .8 + prog * .3 + center * .12;
+    speed = lerp(speed, target, 1 - Math.pow(.28, dt));
 
     if(bgW !== w || bgH !== h) buildBG(w, h);
     ctx.drawImage(bg, 0, 0, w, h);
-    const cx = cv.cx + S.pointer.nx * w * .16;
-    const cy = cv.cy + S.pointer.ny * h * .16;
+    const cx = cv.cx + S.look.x * w * .16;
+    const cy = cv.cy + S.look.y * h * .16;
 
     const f = Math.min(w,h) * .9;
     ctx.globalCompositeOperation = 'lighter';
@@ -2328,30 +2576,27 @@ register('carousel', (() => {
   });
   const panels = $$('.cpanel', stage);
 
-  let rot = 0, target = 0, vel = 0, drag = false, lastX = 0, moved = 0, idx = 0, auto = true;
+  let rot = 0, target = 0, vel = 0, idx = 0, auto = true, dragSt = null;
 
-  root.addEventListener('pointerdown', e => {
-    drag = true; lastX = e.clientX; moved = 0; auto = false;
+  const dragBy = (dx) => {
+    const k = S.pointer.touch ? .42 : .35;
+    // dragging left pulls the cylinder left, which brings the next card round
+    target += dx * k;
+    vel = dx * k;
     root.classList.add('is-drag');
-    root.setPointerCapture(e.pointerId);
-  });
-  root.addEventListener('pointermove', e => {
-    if(!drag) return;
-    const dx = e.clientX - lastX; lastX = e.clientX; moved += Math.abs(dx);
-    target -= dx * .35;
-    vel = -dx * .35;
-  });
-  const endDrag = () => {
-    if(!drag) return;
-    drag = false; root.classList.remove('is-drag');
-    if(moved < 6) auto = true;
-    else {
-      target = Math.round(target / STEP) * STEP;
-      setTimeout(() => { auto = true; }, 2600);
-    }
   };
-  root.addEventListener('pointerup', endDrag);
-  root.addEventListener('pointercancel', endDrag);
+  const dragEnd = (r) => {
+    root.classList.remove('is-drag');
+    if(!r || !r.active){ auto = true; return; }
+    // a flick carries one notch further, like a wheel that keeps its momentum
+    target += STEP * clamp(r.vx / (r.type === 'touch' ? 1400 : 1000), -1, 1);
+    target = Math.round(target / STEP) * STEP;
+    setTimeout(() => { auto = true; }, 2600);
+  };
+  dragSt = bindDrag(root, { slop: 5, onStart: () => { auto = false; }, onDrag: dragBy, onEnd: dragEnd });
+  { const zone = $('[data-tzone="carousel"]');
+    if(zone) bindDrag(zone, { slop: 3, freeAxis: true, onStart: () => { auto = false; },
+      onDrag: dragBy, onEnd(r){ dragEnd(r); zone.classList.toggle('is-active', r.active); } }); }
 
   $$('[data-cprev]').forEach(b => b.addEventListener('click', () => { target += STEP; auto = false; setTimeout(()=>auto=true, 2600); }));
   $$('[data-cnext]').forEach(b => b.addEventListener('click', () => { target -= STEP; auto = false; setTimeout(()=>auto=true, 2600); }));
@@ -2364,7 +2609,8 @@ register('carousel', (() => {
   const update = (dt) => {
     dt = Math.min(dt, .05) || .016;
     if(auto) target -= dt * 5.2;
-    rot = lerp(rot, target, 1 - Math.pow(.0015, dt));
+    const following = dragSt && dragSt.active;
+    rot = lerp(rot, target, 1 - Math.pow(following ? 0.00000001 : .0015, dt));
 
     const mq = `translateZ(-${RADIUS}px) rotateX(${innerWidth<760?-4:-6}deg) rotateY(${rot.toFixed(2)}deg)`;
     stage.style.transform = mq;
@@ -2429,8 +2675,19 @@ register('swarm', (() => {
     const r = cv.cv.getBoundingClientRect();
     ax = (e.clientX - r.left) / r.width;
     ay = (e.clientY - r.top) / r.height;
-    burst = 1;
+    if(!isTouch()) burst = 1;            // mouse: react on press
   });
+  cv.cv.addEventListener('pointerup', () => { if(isTouch() && wasTap()) burst = 1; });
+  { const z = $('[data-tzone="swarm"]');
+    if(z){
+      const aim = e => {
+        const r = cv.cv.getBoundingClientRect();
+        ax = (e.clientX - r.left) / r.width;
+        ay = (e.clientY - r.top) / r.height;
+      };
+      z.addEventListener('pointerdown', aim);
+      z.addEventListener('pointerup', () => { if(wasTap()) burst = 1; });
+    } }
 
   const update = (dt) => {
     const w = cv.w, h = cv.h;
@@ -2447,9 +2704,12 @@ register('swarm', (() => {
     const r = cv.cv.getBoundingClientRect();
     const px = (S.pointer.x - r.left) / r.width;
     const py = (S.pointer.y - r.top) / r.height;
-    const idle = S.t - S.pointer.movedAt > 2.6;
-    const tx = idle ? .68 + Math.sin(S.t * .45) * .16 : px;
-    const ty = idle ? .50 + Math.cos(S.t * .38) * .16 : py;
+    const idle = isFine()
+      ? S.t - S.pointer.movedAt > 2.6
+      : (!S.pointer.down && S.t - S.pointer.upAt > .6);
+    const itx = isFine() ? .68 : .50, ity = isFine() ? .50 : .52;
+    const tx = idle ? itx + Math.sin(S.t * (isFine() ? .45 : .5)) * (isFine() ? .16 : .13) : px;
+    const ty = idle ? ity + Math.cos(S.t * (isFine() ? .38 : .42)) * (isFine() ? .16 : .11) : py;
     ax = lerp(ax, tx, 1 - Math.pow(.03, dt));
     ay = lerp(ay, ty, 1 - Math.pow(.03, dt));
 
@@ -2574,7 +2834,6 @@ setTimeout(hideLoader, 2600);
 if('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.scrollTo(0, 0);
 })();
-
 </script>
 </body>
 </html>
